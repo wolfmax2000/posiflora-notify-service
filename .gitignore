@@ -1,4 +1,6 @@
-
+# Symfony
+/var/
+/vendor/
 ###> symfony/framework-bundle ###
 /.env.local
 /.env.local.php
@@ -6,5 +8,37 @@
 /config/secrets/prod/prod.decrypt.private.php
 /public/bundles/
 /var/
-/vendor/
 ###< symfony/framework-bundle ###
+
+# Docker
+.env
+docker-compose.override.yml
+
+# IDE
+.idea/
+*.swp
+*.swo
+*~
+.vscode/
+.phpunit.result.cache
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Composer
+/composer.lock
+/composer.phar
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+/phpunit.xml
+.phpunit.result.cache

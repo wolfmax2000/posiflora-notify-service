@@ -21,6 +21,20 @@ COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 
-RUN useradd -G www-data,root -d /home/user user
-RUN mkdir -p /home/user && chown -R user:user /home/user
-USER user
+# Создаем пользователя и группу
+RUN groupadd -g 1000 www
+RUN useradd -u 1000 -ms /bin/bash -g www www
+
+# Создаем папки и настраиваем права заранее
+RUN mkdir -p var/cache var/log && \
+    chown -R www:www /var/www/html && \
+    chmod -R 755 var/
+
+# Копируем файлы
+COPY --chown=www:www . .
+
+# Меняем пользователя
+USER www
+
+# Устанавливаем зависимости
+RUN composer install --no-dev --no-scripts --no-progress
