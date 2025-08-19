@@ -2,20 +2,31 @@
 
 namespace App\Controller;
 
+use App\Dto\NotificationRequest;
 use App\Entity\Notification;
 use App\Message\NotificationMessage;
 use App\Repository\NotificationRepository;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\NotificationRequestValidator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Serializer\SerializerInterface;
 
 #[Route('/notifications')]
 class NotificationController extends AbstractController
 {
+    private NotificationRequestValidator $validator;
+    private SerializerInterface $serializer;
+
+    public function __construct(NotificationRequestValidator $validator, SerializerInterface $serializer)
+    {
+        $this->validator = $validator;
+        $this->serializer = $serializer;
+    }
+
     #[Route('', name: 'notification_list', methods: ['GET'])]
     public function list(NotificationRepository $repository): JsonResponse
     {
@@ -41,24 +52,23 @@ class NotificationController extends AbstractController
         try {
             $data = json_decode($request->getContent(), true);
 
-            // Валидация
-            if (!isset($data['recipient']) || !filter_var($data['recipient'], FILTER_VALIDATE_EMAIL)) {
-                return $this->json(['error' => 'Invalid recipient email'], Response::HTTP_BAD_REQUEST);
+            // Валидация с использованием DTO
+            $validationError = $this->validator->validate($data);
+            if ($validationError !== null) {
+                return $validationError;
             }
 
-            if (!isset($data['sender']) || !filter_var($data['sender'], FILTER_VALIDATE_EMAIL)) {
-                return $this->json(['error' => 'Invalid sender email'], Response::HTTP_BAD_REQUEST);
-            }
+            // Создаем DTO объект
+            $notificationRequest = new NotificationRequest();
+            $notificationRequest->recipient = $data['recipient'];
+            $notificationRequest->sender = $data['sender'];
+            $notificationRequest->message = $data['message'];
 
-            if (!isset($data['message']) || empty(trim($data['message']))) {
-                return $this->json(['error' => 'Message is required'], Response::HTTP_BAD_REQUEST);
-            }
-
-            // Отправляем в RabbitMQ (consumer сохранит в БД)
+            // Отправляем в RabbitMQ
             $messageBus->dispatch(new NotificationMessage(
-                $data['recipient'],
-                $data['sender'],
-                $data['message']
+                $notificationRequest->recipient,
+                $notificationRequest->sender,
+                $notificationRequest->message
             ));
 
             return $this->json([
